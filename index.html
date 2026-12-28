@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResumeRadar — AI Resume Analyzer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='none' stroke='black' stroke-width='8'/><circle cx='50' cy='50' r='22' fill='none' stroke='black' stroke-width='8'/><circle cx='50' cy='50' r='7'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- PDF.js reads the text out of PDF files in the browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <!-- Background: star-trail canvas + grain -->
+  <canvas id="galaxy" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ============ ENTRY GATE ============ -->
+  <div id="gate" class="gate" role="dialog" aria-label="Welcome">
+    <div class="gate-top">
+      <div class="barcode"></div>
+      <div class="gate-meta"><span><i class="red-dot"></i> AI RESUME CHECK</span><span>V1.0 ©</span></div>
+    </div>
+    <div class="gate-center">
+      <div class="badge">
+        <svg class="badge-text" viewBox="0 0 200 200" aria-hidden="true">
+          <defs><path id="circlePath" d="M100,100 m-82,0 a82,82 0 1,1 164,0 a82,82 0 1,1 -164,0" /></defs>
+          <text><textPath href="#circlePath">RESUMERADAR · AI RESUME CHECK · FREE · ATS READY · </textPath></text>
+        </svg>
+        <div class="radar-mark big"><span></span><span></span><span></span><i></i></div>
+      </div>
+      <p class="gate-title">ResumeRadar. An AI second opinion<br />for your resume.</p>
+      <button id="enterBtn" class="outline-btn">START CHECK <span class="arrow">→</span></button>
+    </div>
+    <button id="skipGate" class="gate-skip">SKIP INTRO</button>
+  </div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav">
+    <span class="nav-left mono">V1.0</span>
+    <div class="brand"><div class="radar-mark"><span></span><span></span><span></span><i></i></div>ResumeRadar</div>
+    <button id="settingsBtn" class="key-btn mono" title="API key settings"><i class="status-dot"></i><span id="keyStatus">Add API key</span></button>
+  </header>
+
+  <main class="app">
+    <!-- ============ INPUT VIEW ============ -->
+    <section id="inputView">
+      <div class="hero">
+        <p class="eyebrow mono reveal"><i class="red-sq"></i> AI RESUME ANALYZER</p>
+        <h1 class="headline">
+          <span class="line"><span>Is your resume <em class="icon-tile"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></em></span></span>
+          <span class="line"><span><em class="icon-tile round"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></em> actually good?</span></span>
+        </h1>
+        <p class="sub mono reveal">UPLOAD YOUR RESUME. GET A SCORE, AN ATS CHECK,<br />MISSING KEYWORDS AND BETTER BULLET POINTS.<br />FREE, IN ABOUT TEN SECONDS.</p>
+      </div>
+
+      <div class="section-label mono reveal"><span>(01)</span> YOUR RESUME</div>
+      <div class="panel reveal">
+        <div class="tabs mono">
+          <button class="tab active" data-tab="upload">UPLOAD PDF</button>
+          <button class="tab" data-tab="paste">PASTE TEXT</button>
+        </div>
+
+        <div id="tab-upload" class="tab-panel">
+          <label id="dropzone" class="dropzone" for="fileInput">
+            <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden />
+            <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+            <p class="dz-main">Drop your PDF here or click to browse</p>
+            <p class="dz-hint mono">PDF ONLY · MAX 5 MB</p>
+          </label>
+          <div id="fileInfo" class="file-info hidden">
+            <span class="fi-icon"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+            <div class="fi-text">
+              <p id="fileName" class="fi-name">resume.pdf</p>
+              <p id="fileMeta" class="fi-meta mono">2 pages · 430 words</p>
+            </div>
+            <button id="removeFile" class="x-btn" title="Remove file">✕</button>
+          </div>
+        </div>
+
+        <div id="tab-paste" class="tab-panel hidden">
+          <textarea id="pasteInput" rows="9" placeholder="Paste your full resume text here..."></textarea>
+          <p class="counter mono" id="pasteCount">0 words</p>
+        </div>
+      </div>
+
+      <div class="section-label mono reveal"><span>(02)</span> TARGET JOB <em>OPTIONAL, BUT WAY BETTER RESULTS</em></div>
+      <div class="panel reveal">
+        <input id="jobTitle" type="text" placeholder="Job title, e.g. Junior Frontend Developer" />
+        <textarea id="jobDesc" rows="5" placeholder="Paste the job description to see which keywords you're missing..."></textarea>
+      </div>
+
+      <div id="errorBox" class="error hidden"></div>
+
+      <button id="analyzeBtn" class="primary-btn mono reveal" disabled><span>ANALYZE MY RESUME</span><span class="arrow">→</span></button>
+      <p class="privacy mono">YOUR RESUME IS ONLY SENT TO GOOGLE GEMINI FOR THE ANALYSIS. NOTHING IS STORED ON A SERVER.</p>
+    </section>
+
+    <!-- ============ LOADING VIEW ============ -->
+    <section id="loadingView" class="loading hidden">
+      <div class="scanner">
+        <div class="radar">
+          <span class="rr r1"></span><span class="rr r2"></span><span class="rr r3"></span>
+          <span class="cross"></span>
+          <span class="sweep"></span>
+          <span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span>
+        </div>
+      </div>
+      <ul class="load-steps mono">
+        <li data-step="0">Reading your resume</li>
+        <li data-step="1">Checking ATS compatibility</li>
+        <li data-step="2">Comparing with the job</li>
+        <li data-step="3">Writing better bullet points</li>
+      </ul>
+    </section>
+
+    <!-- ============ RESULTS VIEW ============ -->
+    <section id="resultsView" class="hidden">
+      <div class="results-head">
+        <p class="eyebrow mono"><i class="red-sq"></i> ANALYSIS COMPLETE</p>
+        <div class="head-actions">
+          <button id="copyReport" class="outline-btn small mono">COPY REPORT</button>
+          <button id="newAnalysis" class="outline-btn small mono">NEW ANALYSIS ↺</button>
+        </div>
+      </div>
+
+      <!-- Score overview -->
+      <div class="panel score-card">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="52" />
+            <circle id="ringFg" class="ring-fg" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="ring-text">
+            <span id="overallScore" class="ring-num">0</span>
+            <span class="ring-label mono">/ 100</span>
+          </div>
+        </div>
+        <div class="score-info">
+          <p class="role mono" id="detectedRole">—</p>
+          <h2 id="verdict" class="verdict">—</h2>
+          <p id="summary" class="summary-text">—</p>
+          <div class="ats-row">
+            <span class="ats-label mono">ATS SCORE</span>
+            <div class="ats-bar"><div id="atsFill" class="ats-fill"></div></div>
+            <span id="atsScore" class="ats-num mono">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label mono"><span>(01)</span> SCORE BREAKDOWN</div>
+      <div class="panel">
+        <div id="sections" class="sections"></div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="section-label mono"><span>(02)</span> WHAT'S WORKING</div>
+          <div class="panel"><ul id="strengths" class="list good"></ul></div>
+        </div>
+        <div>
+          <div class="section-label mono"><span>(03)</span> FIX THESE FIRST</div>
+          <div class="panel"><ul id="improvements" class="list fixes"></ul></div>
+        </div>
+      </div>
+
+      <div class="section-label mono"><span>(04)</span> KEYWORDS</div>
+      <div class="panel">
+        <p class="muted small mono" id="keywordNote">Keywords recruiters and ATS systems look for.</p>
+        <div class="kw-group">
+          <p class="kw-label mono">MISSING</p>
+          <div id="kwMissing" class="chips"></div>
+        </div>
+        <div class="kw-group">
+          <p class="kw-label mono">FOUND</p>
+          <div id="kwMatched" class="chips"></div>
+        </div>
+      </div>
+
+      <div class="section-label mono"><span>(05)</span> BETTER BULLET POINTS</div>
+      <div id="rewrites" class="rewrites"></div>
+    </section>
+  </main>
+
+  <footer class="footer mono">
+    <span>RESUMERADAR · BUILT WITH FREE TOOLS</span>
+    <span>POWERED BY GEMINI</span>
+  </footer>
+
+  <!-- ============ API KEY MODAL ============ -->
+  <div id="keyModal" class="modal hidden">
+    <div class="modal-box">
+      <p class="eyebrow mono"><i class="red-sq"></i> SETTINGS</p>
+      <h3>Gemini API key</h3>
+      <p class="muted">This app uses Google Gemini. The key is free and takes about 30 seconds to get:</p>
+      <ol class="key-steps">
+        <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></li>
+        <li>Sign in with Google → <strong>Create API key</strong></li>
+        <li>Copy it and paste it below</li>
+      </ol>
+      <input id="keyInput" type="password" placeholder="Paste your API key (AIza...)" autocomplete="off" />
+      <p class="muted small mono">SAVED ONLY IN THIS BROWSER. NEVER SHARE YOUR KEY OR POST IT ONLINE.</p>
+      <div class="modal-actions">
+        <button id="clearKey" class="outline-btn small mono">REMOVE KEY</button>
+        <button id="saveKey" class="primary-btn small-btn mono"><span>SAVE KEY</span><span class="arrow">→</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast mono hidden"></div>
+
+  <script src="app.js"></script>
+  <script src="fx.js"></script>
+</body>
+</html>
